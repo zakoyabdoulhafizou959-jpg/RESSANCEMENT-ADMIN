@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Admin | Association An-Nour</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #eef0f5;
+            padding: 12px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Header compact */
+        .header {
+            background: #eef0f5;
+            border-radius: 24px;
+            padding: 14px 16px;
+            margin-bottom: 16px;
+            box-shadow: 6px 6px 12px rgba(166, 173, 186, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.7);
+        }
+
+        .header h1 {
+            font-size: 1.3rem;
+            color: #2f6b47;
+            margin-bottom: 4px;
+        }
+
+        .verse {
+            font-family: 'Amiri', 'Times New Roman', serif;
+            font-size: 0.7rem;
+            color: #b68b40;
+            text-align: center;
+            margin: 6px 0;
+            direction: rtl;
+        }
+
+        .back-link {
+            display: inline-block;
+            margin-top: 10px;
+            padding: 8px 16px;
+            border-radius: 30px;
+            text-decoration: none;
+            color: #2c5a3e;
+            font-size: 0.75rem;
+            font-weight: 600;
+            box-shadow: 4px 4px 8px #b2b8c1, -2px -2px 6px white;
+            text-align: center;
+        }
+
+        /* KPI en grille responsive */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .kpi-card {
+            background: #eef0f5;
+            border-radius: 20px;
+            padding: 12px 8px;
+            text-align: center;
+            box-shadow: 5px 5px 12px rgba(166, 173, 186, 0.4), -4px -4px 8px rgba(255, 255, 255, 0.7);
+        }
+
+        .kpi-number {
+            font-size: 1.6rem;
+            font-weight: 800;
+            color: #266e42;
+        }
+
+        .kpi-label {
+            font-size: 0.6rem;
+            font-weight: 600;
+            color: #4b6e59;
+            text-transform: uppercase;
+        }
+
+        /* Graphiques scrollables horizontalement sur mobile */
+        .charts-scroll {
+            overflow-x: auto;
+            margin-bottom: 16px;
+            display: flex;
+            gap: 12px;
+            scroll-snap-type: x mandatory;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .chart-card {
+            min-width: 260px;
+            background: #eef0f5;
+            border-radius: 20px;
+            padding: 12px;
+            box-shadow: 6px 6px 12px rgba(166, 173, 186, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.7);
+            scroll-snap-align: start;
+        }
+
+        .chart-card h3 {
+            font-size: 0.8rem;
+            margin-bottom: 10px;
+            color: #2a5c3e;
+            border-left: 3px solid #528a69;
+            padding-left: 10px;
+        }
+
+        canvas {
+            max-height: 180px;
+            width: 100%;
+        }
+
+        /* Recherche compacte */
+        .search-section {
+            background: #eef0f5;
+            border-radius: 20px;
+            padding: 12px;
+            margin-bottom: 16px;
+            box-shadow: 6px 6px 12px rgba(166, 173, 186, 0.4), -4px -4px 10px rgba(255, 255, 255, 0.7);
+        }
+
+        .search-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .search-bar input {
+            background: #eef0f5;
+            border: none;
+            padding: 10px 14px;
+            border-radius: 30px;
+            font-size: 0.8rem;
+            box-shadow: inset 4px 4px 8px #c9ced6, inset -2px -2px 6px #ffffff;
+            outline: none;
+            width: 100%;
+        }
+
+        .reset-btn {
+            background: #eef0f5;
+            border: none;
+            padding: 10px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 0.75rem;
+            cursor: pointer;
+            box-shadow: 4px 4px 8px #b2b8c1, -2px -2px 6px white;
+        }
+
+        /* Tableau responsive */
+        .table-wrapper {
+            overflow-x: auto;
+            border-radius: 20px;
+            background: #eef0f5;
+            padding: 2px;
+            box-shadow: 6px 6px 12px rgba(166, 173, 186, 0.3);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.7rem;
+            min-width: 500px;
+        }
+
+        th {
+            text-align: left;
+            padding: 10px 6px;
+            color: #2c5a3e;
+            border-bottom: 1.5px solid #d0dbd0;
+            font-weight: 700;
+        }
+
+        td {
+            padding: 8px 6px;
+            border-bottom: 0.5px solid #dfe6df;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 20px;
+            color: #8aa590;
+        }
+
+        .sync-status {
+            text-align: center;
+            font-size: 0.6rem;
+            color: #7f9a89;
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+        .sync-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: #2c7a4a;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.6rem;
+            color: #9ab0a3;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📊 Admin An-Nour</h1>
+        <div class="verse">وَمَنْ يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ</div>
+        <a href="#" class="back-link" id="backBtn">← Formulaire</a>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-label">Membres</div><div class="kpi-number" id="total">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">Âge moyen</div><div class="kpi-number" id="avgAge">—</div></div>
+        <div class="kpi-card"><div class="kpi-label">&lt; 25</div><div class="kpi-number" id="young">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">25-45</div><div class="kpi-number" id="mid">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">&gt; 45</div><div class="kpi-number" id="senior">0</div></div>
+    </div>
+
+    <!-- Graphiques horizontaux -->
+    <div class="charts-scroll">
+        <div class="chart-card"><h3>📈 Âges</h3><canvas id="ageChart"></canvas></div>
+        <div class="chart-card"><h3>📍 Régions</h3><canvas id="regionChart"></canvas></div>
+        <div class="chart-card"><h3>⭐ Grades</h3><canvas id="gradeChart"></canvas></div>
+    </div>
+
+    <!-- Recherche -->
+    <div class="search-section">
+        <div class="search-bar">
+            <input type="text" id="searchName" placeholder="🔍 Nom">
+            <input type="text" id="searchPhone" placeholder="📞 Téléphone">
+            <input type="text" id="searchCard" placeholder="🆔 N° Carte">
+            <button class="reset-btn" id="resetBtn">⟳ Réinitialiser</button>
+        </div>
+    </div>
+
+    <!-- Tableau -->
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Nom</th><th>Âge</th><th>Tél</th><th>Carte</th><th>Grade</th><th>Région</th></tr></thead>
+            <tbody id="tableBody"><tr><td colspan="6" class="empty">Chargement...</td></tr></tbody>
+        </table>
+    </div>
+    <div class="sync-status"><span class="sync-dot"></span> Synchronisation Cloud Firestore</div>
+    <footer>Association Islamique An-Nour</footer>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCxsXpj3ovdd2Wu5HNHN1Zyvf7qG00aXx4",
+        authDomain: "dubai-dbd3f.firebaseapp.com",
+        projectId: "dubai-dbd3f",
+        storageBucket: "dubai-dbd3f.firebasestorage.app",
+        messagingSenderId: "543622740538",
+        appId: "1:543622740538:web:321477d086568194dad303",
+        measurementId: "G-57SWDZ4MR2"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    let allMembers = [];
+    let ageChart, regionChart, gradeChart;
+
+    function calculateAge(dateStr) {
+        if(!dateStr) return null;
+        const birth = new Date(dateStr);
+        const today = new Date();
+        let age = today.getFullYear() - birth.getFullYear();
+        const m = today.getMonth() - birth.getMonth();
+        if(m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+        return age;
+    }
+
+    function computeStats(members) {
+        let ages = [], young=0, mid=0, senior=0;
+        const regionMap = new Map(), gradeMap = new Map();
+        members.forEach(m => {
+            const age = m.age || calculateAge(m.birthDate);
+            if(age && !isNaN(age)) {
+                ages.push(age);
+                if(age < 25) young++;
+                else if(age <= 45) mid++;
+                else senior++;
+            }
+            const region = m.region?.trim() || "Autre";
+            regionMap.set(region, (regionMap.get(region)||0)+1);
+            const grade = m.grade?.trim() || "Membre";
+            gradeMap.set(grade, (gradeMap.get(grade)||0)+1);
+        });
+        const avgAge = ages.length ? (ages.reduce((a,b)=>a+b,0)/ages.length).toFixed(1) : null;
+        return { total: members.length, avgAge, young, mid, senior, regionMap, gradeMap };
+    }
+
+    function updateKPIs(stats) {
+        document.getElementById('total').innerText = stats.total;
+        document.getElementById('avgAge').innerText = stats.avgAge ? stats.avgAge : "—";
+        document.getElementById('young').innerText = stats.young;
+        document.getElementById('mid').innerText = stats.mid;
+        document.getElementById('senior').innerText = stats.senior;
+    }
+
+    function destroyCharts() {
+        if(ageChart) ageChart.destroy();
+        if(regionChart) regionChart.destroy();
+        if(gradeChart) gradeChart.destroy();
+    }
+
+    function renderCharts(stats) {
+        destroyCharts();
+        const ctxAge = document.getElementById('ageChart').getContext('2d');
+        ageChart = new Chart(ctxAge, { type: 'doughnut', data: { labels: ['<25', '25-45', '>45'], datasets: [{ data: [stats.young, stats.mid, stats.senior], backgroundColor: ['#5fad7a','#3f8c60','#266e42'] }] }, options: { responsive: true, maintainAspectRatio: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 9 } } } } } });
+        
+        const sortedRegions = Array.from(stats.regionMap.entries()).sort((a,b)=>b[1]-a[1]).slice(0,4);
+        const ctxRegion = document.getElementById('regionChart').getContext('2d');
+        regionChart = new Chart(ctxRegion, { type: 'bar', data: { labels: sortedRegions.map(r=>r[0]), datasets: [{ data: sortedRegions.map(r=>r[1]), backgroundColor: '#699e81', borderRadius: 8 }] }, options: { responsive: true, plugins: { legend: { display: false } } } });
+        
+        const sortedGrades = Array.from(stats.gradeMap.entries()).sort((a,b)=>b[1]-a[1]).slice(0,5);
+        const ctxGrade = document.getElementById('gradeChart').getContext('2d');
+        gradeChart = new Chart(ctxGrade, { type: 'pie', data: { labels: sortedGrades.map(g=>g[0]), datasets: [{ data: sortedGrades.map(g=>g[1]), backgroundColor: ['#9cc0a6','#7faf8b','#649a74','#4c8662','#3c7252'] }] }, options: { responsive: true, plugins: { legend: { position: 'bottom', labels: { font: { size: 8 } } } } } });
+    }
+
+    function renderTable(filtered) {
+        const tbody = document.getElementById('tableBody');
+        if(filtered.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="empty">📭 Aucun membre</td></tr>'; return; }
+        tbody.innerHTML = '';
+        filtered.forEach(m => {
+            const row = tbody.insertRow();
+            const age = m.age || calculateAge(m.birthDate);
+            row.insertCell(0).textContent = m.fullName?.substring(0, 20) || '—';
+            row.insertCell(1).textContent = (age && !isNaN(age)) ? age : '—';
+            row.insertCell(2).textContent = m.phone || '—';
+            row.insertCell(3).textContent = m.cardNumber?.substring(0, 12) || '—';
+            row.insertCell(4).textContent = m.grade?.substring(0, 15) || '—';
+            row.insertCell(5).textContent = m.region?.substring(0, 12) || '—';
+        });
+    }
+
+    function filterMembers() {
+        const searchName = document.getElementById('searchName').value.toLowerCase().trim();
+        const searchPhone = document.getElementById('searchPhone').value.toLowerCase().trim();
+        const searchCard = document.getElementById('searchCard').value.toLowerCase().trim();
+        const filtered = allMembers.filter(m => {
+            return (!searchName || (m.fullName && m.fullName.toLowerCase().includes(searchName))) &&
+                   (!searchPhone || (m.phone && m.phone.toLowerCase().includes(searchPhone))) &&
+                   (!searchCard || (m.cardNumber && m.cardNumber.toLowerCase().includes(searchCard)));
+        });
+        renderTable(filtered);
+    }
+
+    function refreshDashboard() {
+        const stats = computeStats(allMembers);
+        updateKPIs(stats);
+        renderCharts(stats);
+        filterMembers();
+    }
+
+    db.collection('membres').orderBy('registeredAt', 'desc').onSnapshot((snapshot) => {
+        allMembers = [];
+        snapshot.forEach(doc => { allMembers.push({ id: doc.id, ...doc.data() }); });
+        refreshDashboard();
+    }, (error) => { console.error(error); document.getElementById('tableBody').innerHTML = '<tr><td colspan="6" class="empty">❌ Erreur Firestore</td></tr>'; });
+
+    document.getElementById('searchName').addEventListener('input', filterMembers);
+    document.getElementById('searchPhone').addEventListener('input', filterMembers);
+    document.getElementById('searchCard').addEventListener('input', filterMembers);
+    document.getElementById('resetBtn').addEventListener('click', () => {
+        document.getElementById('searchName').value = '';
+        document.getElementById('searchPhone').value = '';
+        document.getElementById('searchCard').value = '';
+        filterMembers();
+    });
+    document.getElementById('backBtn').addEventListener('click', (e) => { e.preventDefault(); window.location.href = 'form.html'; });
+</script>
+</body>
+</html>
